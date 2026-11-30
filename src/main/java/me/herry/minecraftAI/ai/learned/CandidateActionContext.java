@@ -281,6 +281,17 @@ public final class CandidateActionContext {
         }
     }
 
+    /** True only when crafting produces strictly more furnace burn ticks than its ingredients consume. */
+    public static boolean recipeIncreasesFuel(int resultAmount, int resultBurnTicks, int ingredientBurnTicks) {
+        return resultAmount > 0 && resultBurnTicks > 0 && (long) resultAmount * resultBurnTicks > ingredientBurnTicks;
+    }
+
+    public static void encodeCraftFuelGain(double[] features, int resultAmount, int resultBurnTicks, int ingredientBurnTicks) {
+        if (features.length != PolicyFrame.ACTION_SIZE)
+            throw new IllegalArgumentException("candidate action context shape");
+        features[MATERIAL_IS_FUEL] = recipeIncreasesFuel(resultAmount, resultBurnTicks, ingredientBurnTicks) ? 1 : 0;
+    }
+
     public static void encodeMiningPhysics(double[] features, boolean harvestsDrops, boolean requiresCorrectTool) {
         encodeMiningPhysics(features, harvestsDrops, requiresCorrectTool, false);
     }

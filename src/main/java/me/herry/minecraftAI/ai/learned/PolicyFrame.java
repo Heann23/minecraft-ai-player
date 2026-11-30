@@ -110,8 +110,9 @@ public record PolicyFrame(UUID world, long serverTick, double[] state, List<Opti
             if (index < 0 || index >= 8 || status == null || !Double.isFinite(distance))
                 throw new IllegalArgumentException("invalid sight ray");
             boolean valid = switch (status) {
-                case "HIT" -> block != null && distance >= 0 && distance <= 16;
-                case "CLEAR" -> block == null && distance == 16;
+                case "HIT" -> block != null && distance >= 0 && distance <= DirectionalPolicyContext.RANGE;
+                case "CLEAR" -> block == null && distance >= DirectionalPolicyContext.DISTANCE_NORM
+                        && distance <= DirectionalPolicyContext.RANGE;
                 case "BUDGET_UNKNOWN", "UNLOADED_UNKNOWN" -> block == null && distance == -1;
                 default -> false;
             };

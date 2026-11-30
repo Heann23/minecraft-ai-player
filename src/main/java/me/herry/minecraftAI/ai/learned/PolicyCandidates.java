@@ -117,6 +117,7 @@ public final class PolicyCandidates {
     private final CandidateActionContext candidateContext = new CandidateActionContext();
     private final Map<Material, CandidateActionContext.MaterialProperties> materialPropertiesCache =
             new EnumMap<>(Material.class);
+    private final Map<Material, Integer> burnTicksCache = new EnumMap<>(Material.class);
     private CandidateActionContext.HarvestCapabilities ownedHarvestCaps =
             CandidateActionContext.HarvestCapabilities.NONE;
     private long materialPropertiesRevision = Long.MIN_VALUE;
@@ -438,9 +439,9 @@ public final class PolicyCandidates {
                 double distance = Math.hypot(dx, dz);
                 if (distance <= PrimitiveAdapter.BLOCK_REACH)
                     continue;
-                // Stop short of the observed face. The move executor still plans and walks the
-                // actual route.
-                double fraction = (distance - 2.5) / distance;
+                // Stop short of the observed face, advancing in reachable legs up to 14 blocks toward far targets.
+                double stepDistance = Math.min(distance - 2.5, 14.0);
+                double fraction = stepDistance / distance;
                 int standX = origin.x() + (int) Math.round(dx * fraction);
                 int standZ = origin.z() + (int) Math.round(dz * fraction);
                 int sideX = (int) Math.round(-dz / distance);
@@ -1722,6 +1723,19 @@ public final class PolicyCandidates {
         CandidateActionContext.encode(features, type, directMaterial, recipe, actionContext, takesObservedItem);
         var materialProps = resolveMaterialProperties(ai, directMaterial);
         CandidateActionContext.encodeMaterialProperties(features, materialProps, type);
+        if (recipe != null && type == PrimitiveType.CRAFT_ITEM) {
+            int resultBurn = resolveBurnTicks(ai, recipe.result());
+            int ingredientBurn = 0;
+            for (var ing : recipe.ingredients()) {
+                int minAltBurn = Integer.MAX_VALUE;
+                for (String alt : ing.alternatives()) {
+                    minAltBurn = Math.min(minAltBurn, resolveBurnTicks(ai, alt));
+                    if (minAltBurn == 0) break;
+                }
+                if (minAltBurn < Integer.MAX_VALUE) ingredientBurn += ing.amount() * minAltBurn;
+            }
+            CandidateActionContext.encodeCraftFuelGain(features, recipe.resultAmount(), resultBurn, ingredientBurn);
+        }
         int ownedCount = directMaterial == null ? 0 : actionContext.stock().getOrDefault(directMaterial, 0);
         CandidateActionContext.encodeCraftUtility(features, type, directMaterial, materialProps, ownedHarvestCaps, ownedCount);
         if (blockEvidence != null && breakDropMaterial == null) {
@@ -1818,6 +1832,7 @@ public final class PolicyCandidates {
         long revision = ai.getCrafting().revision();
         if (materialPropertiesRevision != revision) {
             materialPropertiesCache.clear();
+            burnTicksCache.clear();
             materialPropertiesRevision = revision;
         }
         Material mat = Material.getMaterial(directMaterial);
@@ -1847,6 +1862,35 @@ public final class PolicyCandidates {
             return new CandidateActionContext.MaterialProperties(
                     dep, durability, harvestsStone, harvestsIron, stoneSpeed, harvestsDiamond, harvestsObsidian,
                     m.isBlock(), food, fuel);
+        });
+    }
+
+    private int resolveBurnTicks(AIPlayer ai, String materialName) {
+        if (materialName == null || materialName.isBlank() || Bukkit.getServer() == null) {
+            return 0;
+        }
+        long revision = ai.getCrafting().revision();
+        if (materialPropertiesRevision != revision) {
+            materialPropertiesCache.clear();
+            burnTicksCache.clear();
+            materialPropertiesRevision = revision;
+        }
+        Material mat = Material.getMaterial(materialName);
+        if (mat == null || mat.isAir() || !mat.isItem()) {
+            return 0;
+        }
+        return burnTicksCache.computeIfAbsent(mat, m -> {
+            var sample = new org.bukkit.inventory.ItemStack(m);
+            var nms = org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(sample);
+            if (!nms.has(net.minecraft.core.component.DataComponents.COOKING_FUEL)) return 0;
+            var level = ((org.bukkit.craftbukkit.CraftWorld) ai.getPlayer().getWorld()).getHandle();
+            var lootCtx = new net.minecraft.world.level.storage.loot.LootContext.Builder(
+                    new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                            .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.EMPTY))
+                    .create(java.util.Optional.empty());
+            return Math.max(0, net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt.getFromItem(
+                    nms, net.minecraft.core.component.DataComponents.COOKING_FUEL,
+                    net.minecraft.world.item.component.CookingFuel::burnTime, lootCtx, 0));
         });
     }
 

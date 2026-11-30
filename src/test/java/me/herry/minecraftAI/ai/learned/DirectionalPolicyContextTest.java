@@ -31,6 +31,14 @@ class DirectionalPolicyContextTest {
         DirectionalPolicyContext.encode(state, 0, false, "OAK_LOG", 8, true);
         for (int i = 240; i < 260; i++) assertEquals(0, state[i]);
         assertEquals(1, state[208]);
+
+        DirectionalPolicyContext.encode(state, 2, true, "OAK_LOG", 36, true);
+        assertEquals(1.0, state[282]);
+        var farHit = new PolicyFrame.SightRay(0, "HIT", 36, new PolicyFrame.BlockEvidence("OAK_LOG", java.util.UUID.randomUUID(), 1, 65, 36, 12));
+        var farClear = new PolicyFrame.SightRay(1, "CLEAR", 48, null);
+        assertEquals(36.0, farHit.distance());
+        assertEquals(48.0, farClear.distance());
         assertThrows(IllegalArgumentException.class, () -> DirectionalPolicyContext.encode(state, 8, true, null, 16, false));
+        assertThrows(IllegalArgumentException.class, () -> DirectionalPolicyContext.encode(state, 0, true, null, 49, false));
     }
 }

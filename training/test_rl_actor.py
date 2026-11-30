@@ -137,9 +137,9 @@ class ActorTests(unittest.TestCase):
         a_before = decay_model.params['state_action_a'].copy()
         zero_grads = {key: np.zeros_like(val) for key, val in decay_model.params.items()}
         decay_model.apply(zero_grads)
-        np.testing.assert_allclose(decay_model.params['state_action_s'], s_before * 0.9997, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(decay_model.params['state_action_s'], s_before * 0.9999, rtol=0, atol=1e-12)
         np.testing.assert_allclose(decay_model.params['state_action_b'], b_before, rtol=0, atol=1e-12)
-        np.testing.assert_allclose(decay_model.params['state_action_a'], a_before * 0.9995, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(decay_model.params['state_action_a'], a_before * 0.9999, rtol=0, atol=1e-12)
 
         restored = ActorCritic.from_optimizer_state(model.optimizer_state())
         self.assertEqual(restored.interaction, 'state-action-bilinear/v1')

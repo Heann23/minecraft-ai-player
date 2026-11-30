@@ -816,4 +816,20 @@ class CandidateActionContextTest {
         assertEquals(1.0, placeRedundantFurnace[CandidateActionContext.PLACES_REDUNDANT_WORKSTATION]);
         assertEquals(0.0, placeRedundantFurnace[CandidateActionContext.MATERIAL_IS_WORKSTATION]);
     }
+
+    @Test void craftFuelGainOnlyMarksRecipesWithStrictNetBurnIncrease() {
+        assertTrue(CandidateActionContext.recipeIncreasesFuel(4, 300, 300));     // planks from log
+        assertTrue(CandidateActionContext.recipeIncreasesFuel(1, 16000, 9 * 1600)); // coal block from 9 coal
+        assertFalse(CandidateActionContext.recipeIncreasesFuel(1, 300, 4 * 300));   // crafting table
+        assertFalse(CandidateActionContext.recipeIncreasesFuel(1, 300, 8 * 300));   // chest
+        assertFalse(CandidateActionContext.recipeIncreasesFuel(4, 100, 2 * 300));   // sticks
+        assertFalse(CandidateActionContext.recipeIncreasesFuel(6, 150, 3 * 300));   // oak slabs (break-even)
+        assertFalse(CandidateActionContext.recipeIncreasesFuel(1, 200, 500));       // wooden spear
+
+        double[] f = new double[PolicyFrame.ACTION_SIZE];
+        CandidateActionContext.encodeCraftFuelGain(f, 4, 300, 300);
+        assertEquals(1.0, f[CandidateActionContext.MATERIAL_IS_FUEL]);
+        CandidateActionContext.encodeCraftFuelGain(f, 1, 300, 2400);
+        assertEquals(0.0, f[CandidateActionContext.MATERIAL_IS_FUEL]);
+    }
 }

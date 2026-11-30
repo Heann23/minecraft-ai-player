@@ -10,6 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -67,7 +68,34 @@ public final class NearbyBlocks {
         }
         Block targetBlock = Positions.block(world, point);
         boolean passableTarget = ignorePassableBlocks && targetBlock.isPassable();
+        if (eye.getBlockX() == point.x() && eye.getBlockY() == point.y() && eye.getBlockZ() == point.z()) {
+            return passableTarget ? new AimHit(point.x() + 0.5, point.y() + 0.5, point.z() + 0.5, null) : null;
+        }
+        boolean upOpen = faceExposed(world, point, BlockFace.UP);
+        boolean downOpen = faceExposed(world, point, BlockFace.DOWN);
+        boolean eastOpen = faceExposed(world, point, BlockFace.EAST);
+        boolean westOpen = faceExposed(world, point, BlockFace.WEST);
+        boolean southOpen = faceExposed(world, point, BlockFace.SOUTH);
+        boolean northOpen = faceExposed(world, point, BlockFace.NORTH);
+        if (!upOpen && !downOpen && !eastOpen && !westOpen && !southOpen && !northOpen) {
+            return null;
+        }
+        boolean nonOccludingTarget = passableTarget || !targetBlock.getType().isOccluding();
+        boolean testUp = upOpen && (nonOccludingTarget || eye.getY() > point.y() + 1.0);
+        boolean testDown = downOpen && (nonOccludingTarget || eye.getY() < point.y());
+        boolean testEast = eastOpen && (nonOccludingTarget || eye.getX() > point.x() + 1.0);
+        boolean testWest = westOpen && (nonOccludingTarget || eye.getX() < point.x());
+        boolean testSouth = southOpen && (nonOccludingTarget || eye.getZ() > point.z() + 1.0);
+        boolean testNorth = northOpen && (nonOccludingTarget || eye.getZ() < point.z());
+        if (!testUp && !testDown && !testEast && !testWest && !testSouth && !testNorth) {
+            return null;
+        }
+        double dxFromEye = point.x() + 0.5 - eye.getX();
+        double dzFromEye = point.z() + 0.5 - eye.getZ();
         for (double[] off : AIM_OFFSETS) {
+            if (!shouldTestOffset(off, testUp, testDown, testEast, testWest, testSouth, testNorth, dxFromEye, dzFromEye)) {
+                continue;
+            }
             double aimX = point.x() + off[0];
             double aimY = point.y() + off[1];
             double aimZ = point.z() + off[2];
@@ -92,6 +120,33 @@ public final class NearbyBlocks {
             }
         }
         return null;
+    }
+
+    private static boolean faceExposed(World world, BlockPoint point, BlockFace face) {
+        int nx = point.x() + face.getModX();
+        int ny = point.y() + face.getModY();
+        int nz = point.z() + face.getModZ();
+        if (ny < world.getMinHeight() || ny >= world.getMaxHeight()) return true;
+        if (!world.isChunkLoaded(nx >> 4, nz >> 4)) return true;
+        return !world.getBlockAt(nx, ny, nz).getType().isOccluding();
+    }
+
+    static boolean shouldTestOffset(double[] off, boolean testUp, boolean testDown,
+                                    boolean testEast, boolean testWest, boolean testSouth, boolean testNorth,
+                                    double dxFromEye, double dzFromEye) {
+        double ox = off[0], oy = off[1], oz = off[2];
+        if (ox == 0.5 && oy == 0.5 && oz == 0.5) return true;
+        if (ox == 0.5 && oy == 0.95 && oz == 0.5) return testUp;
+        if (ox == 0.5 && oy == 0.05 && oz == 0.5) return testDown;
+        if (ox == 0.95 && oy == 0.5 && oz == 0.5) return testEast;
+        if (ox == 0.05 && oy == 0.5 && oz == 0.5) return testWest;
+        if (ox == 0.5 && oy == 0.5 && oz == 0.95) return testSouth;
+        if (ox == 0.5 && oy == 0.5 && oz == 0.05) return testNorth;
+        if (ox == 0.95 && oy == 0.95 && oz == 0.5) return testUp && dxFromEye > 0;
+        if (ox == 0.05 && oy == 0.95 && oz == 0.5) return testUp && dxFromEye < 0;
+        if (ox == 0.5 && oy == 0.95 && oz == 0.95) return testUp && dzFromEye > 0;
+        if (ox == 0.5 && oy == 0.95 && oz == 0.05) return testUp && dzFromEye < 0;
+        return true;
     }
 
     public static @Nullable BlockPoint findInteractable(Player player, Material material, int radius) {

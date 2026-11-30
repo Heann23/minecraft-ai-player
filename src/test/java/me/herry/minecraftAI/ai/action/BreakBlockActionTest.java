@@ -49,5 +49,17 @@ class BreakBlockActionTest {
             }
         }
         assertTrue(hasExposedTopEdge);
+
+        // Exposed pit block (1, 61, 0) viewed from (0.5, 65.62, 0.5) has testUp=true, dxFromEye=+1.0, dzFromEye=0.0:
+        // only center, top-center, and far +X top edge need raytracing (3 of 11 offsets).
+        int pitTested = 0;
+        for (double[] off : offsets) {
+            if (NearbyBlocks.shouldTestOffset(off, true, false, false, false, false, false, 1.0, 0.0)) {
+                pitTested++;
+            }
+        }
+        assertTrue(pitTested == 3);
+        assertFalse(NearbyBlocks.shouldTestOffset(new double[]{0.05, 0.95, 0.5}, true, false, false, false, false, false, 1.0, 0.0));
+        assertTrue(NearbyBlocks.shouldTestOffset(new double[]{0.95, 0.95, 0.5}, true, false, false, false, false, false, 1.0, 0.0));
     }
 }
