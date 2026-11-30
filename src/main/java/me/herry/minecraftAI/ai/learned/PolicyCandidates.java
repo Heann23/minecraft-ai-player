@@ -510,16 +510,32 @@ public final class PolicyCandidates {
     }
 
     static final int[] LOOK_YAW_OFFSETS = { -90, -45, 0, 45, 90 };
+    static final int[] LOOK_PITCH_OFFSETS = { -45, 45 };
 
     private void look(AIPlayer ai, Map<String, Candidate> found, CandidateActionContext.Context actionContext) {
         var p = ai.getPlayer();
+        var eye = p.getEyeLocation();
+        var world = p.getWorld();
+        double baseYaw = p.getLocation().getYaw();
         for (int yaw : LOOK_YAW_OFFSETS) {
-            double angle = Math.toRadians(p.getLocation().getYaw() + yaw);
-            var eye = p.getEyeLocation();
+            double angle = Math.toRadians(baseYaw + yaw);
             var target = new PrimitiveTarget.Point(eye.getX() - Math.sin(angle) * 4, eye.getY(),
                     eye.getZ() + Math.cos(angle) * 4);
             add(ai, found, "look:" + yaw, new PrimitiveCommand.LookAt(target), null, null, -Math.sin(angle) * 4, 0,
                     Math.cos(angle) * 4, "", true, actionContext);
+        }
+        double yawRad = Math.toRadians(baseYaw);
+        double horiz = 4 * Math.cos(Math.toRadians(45));
+        double vert = 4 * Math.sin(Math.toRadians(45));
+        for (int pitch : LOOK_PITCH_OFFSETS) {
+            double dy = pitch > 0 ? -vert : vert;
+            double ty = Math.clamp(eye.getY() + dy, world.getMinHeight() + 0.5, world.getMaxHeight() - 0.5);
+            double dx = -Math.sin(yawRad) * horiz;
+            double dz = Math.cos(yawRad) * horiz;
+            double actualDy = ty - eye.getY();
+            String id = pitch > 0 ? "look:down" : "look:up";
+            add(ai, found, id, new PrimitiveCommand.LookAt(new PrimitiveTarget.Point(eye.getX() + dx, ty, eye.getZ() + dz)),
+                    null, null, dx, actualDy, dz, id, true, actionContext);
         }
     }
 

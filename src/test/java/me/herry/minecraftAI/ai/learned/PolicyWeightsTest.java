@@ -566,6 +566,7 @@ class PolicyWeightsTest {
     @Test
     void shortActionsDoNotDuplicateLongCommitmentsWhileMoveAndInputRemainCompact() {
         assertArrayEquals(new int[] { -90, -45, 0, 45, 90 }, PolicyCandidates.LOOK_YAW_OFFSETS);
+        assertArrayEquals(new int[] { -45, 45 }, PolicyCandidates.LOOK_PITCH_OFFSETS);
         var point = new me.herry.minecraftAI.ai.util.BlockPoint(1, 64, 2);
         var look = new PolicyCandidates.Candidate("look:45",
                 new me.herry.minecraftAI.ai.primitive.control.PrimitiveCommand.LookAt(

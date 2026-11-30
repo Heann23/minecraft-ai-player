@@ -263,7 +263,9 @@ public final class CandidateActionContext {
 
     public static void encodeMaterialProperties(double[] features, MaterialProperties props, PrimitiveType type) {
         encodeMaterialProperties(features, props);
-        if (type == PrimitiveType.PLACE_BLOCK) {
+        if (type == PrimitiveType.CRAFT_ITEM && props != null && props.hasDurability()) {
+            features[MATERIAL_IS_FUEL] = 0;
+        } else if (type == PrimitiveType.PLACE_BLOCK) {
             features[MATERIAL_DEPENDENT_RECIPES] = 0;
             features[MATERIAL_IS_FUEL] = 0;
         } else if (type == PrimitiveType.DROP_ITEM) {

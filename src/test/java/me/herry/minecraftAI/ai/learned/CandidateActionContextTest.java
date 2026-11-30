@@ -709,6 +709,7 @@ class CandidateActionContextTest {
             assertEquals(1.0, f[CandidateActionContext.MATERIAL_HARVESTS_DIAMOND_ORE], keep.name());
             assertEquals(1.0, f[CandidateActionContext.MATERIAL_HARVESTS_OBSIDIAN], keep.name());
             assertEquals(1.0, f[CandidateActionContext.MATERIAL_IS_FOOD], keep.name());
+            assertEquals(keep == PrimitiveType.CRAFT_ITEM ? 0.0 : 1.0, f[CandidateActionContext.MATERIAL_IS_FUEL], keep.name());
         }
         for (PrimitiveType acq : List.of(
                 PrimitiveType.CRAFT_ITEM, PrimitiveType.BREAK_BLOCK,

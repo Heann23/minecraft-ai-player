@@ -17,6 +17,7 @@ import me.herry.minecraftAI.ai.action.IgniteAction;
 import me.herry.minecraftAI.ai.action.JumpAction;
 import me.herry.minecraftAI.ai.action.LookAtAction;
 import me.herry.minecraftAI.ai.action.MoveToAction;
+import me.herry.minecraftAI.ai.action.NearbyBlocks;
 import me.herry.minecraftAI.ai.action.PickupItemAction;
 import me.herry.minecraftAI.ai.action.SelectHotbarSlotAction;
 import me.herry.minecraftAI.ai.action.ShootBowAction;
@@ -357,7 +358,7 @@ public final class PrimitiveAdapter {
         Block block = Positions.block(world, mine.target());
         if (block.isEmpty() || block.isLiquid()) return "target is not a mineable block";
         if (block.getType().getHardness() < 0.0F) return "unbreakable block";
-        if (!visibleBlock(player, mine.target())) return "target is blocked from view";
+        if (NearbyBlocks.findVisibleHit(player, mine.target(), BLOCK_REACH, true) == null) return "target is blocked from view";
         ItemStack selected = player.getInventory().getItem(mine.tool().slot());
         if (!block.isPreferredTool(selected == null ? ItemStack.empty() : selected)) return "chosen tool cannot obtain this block's normal drops";
         BlockPoint feet = Positions.feet(player.getLocation());
@@ -520,7 +521,7 @@ public final class PrimitiveAdapter {
     }
 
     private static boolean visibleBlock(Player player, BlockPoint target) {
-        return visibleBlock(player, target, 0.5);
+        return NearbyBlocks.findVisibleHit(player, target, LOCAL_RANGE, true) != null;
     }
 
     private static boolean visibleBlock(Player player, BlockPoint target, double height) {

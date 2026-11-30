@@ -9,6 +9,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -27,13 +28,28 @@ public final class NearbyBlocks {
             {0.95, 0.5, 0.5},
             {0.05, 0.5, 0.5},
             {0.5, 0.5, 0.95},
-            {0.5, 0.5, 0.05}
+            {0.5, 0.5, 0.05},
+            {0.95, 0.95, 0.5},
+            {0.05, 0.95, 0.5},
+            {0.5, 0.95, 0.95},
+            {0.5, 0.95, 0.05}
     };
+
+    static double[][] aimOffsets() {
+        double[][] copy = new double[AIM_OFFSETS.length][];
+        for (int i = 0; i < AIM_OFFSETS.length; i++) copy[i] = AIM_OFFSETS[i].clone();
+        return copy;
+    }
 
     private NearbyBlocks() {
     }
 
     public static @Nullable AimHit findVisibleHit(Player player, @Nullable BlockPoint point, double reach) {
+        return findVisibleHit(player, point, reach, false);
+    }
+
+    public static @Nullable AimHit findVisibleHit(Player player, @Nullable BlockPoint point, double reach,
+                                                  boolean ignorePassableBlocks) {
         if (point == null) return null;
         World world = player.getWorld();
         if (point.y() < world.getMinHeight() || point.y() >= world.getMaxHeight() || !Positions.isLoaded(world, point)) {
@@ -49,18 +65,30 @@ public final class NearbyBlocks {
                 if (!world.isChunkLoaded(x, z)) return null;
             }
         }
+        Block targetBlock = Positions.block(world, point);
+        boolean passableTarget = ignorePassableBlocks && targetBlock.isPassable();
         for (double[] off : AIM_OFFSETS) {
             double aimX = point.x() + off[0];
             double aimY = point.y() + off[1];
             double aimZ = point.z() + off[2];
             Vector dir = new Vector(aimX - eye.getX(), aimY - eye.getY(), aimZ - eye.getZ());
             double dist = dir.length();
-            if (dist < 1.0E-6 || dist > reach) continue;
-            RayTraceResult hit = world.rayTraceBlocks(eye, dir.normalize(), Math.min(reach, dist + 0.25),
-                    FluidCollisionMode.NEVER, false);
-            if (hit != null && hit.getHitBlock() != null && hit.getHitBlockFace() != null
-                    && Positions.of(hit.getHitBlock()).equals(point)) {
-                return new AimHit(aimX, aimY, aimZ, hit);
+            if (dist > reach) continue;
+            if (passableTarget) {
+                if (dist <= 1.0E-4) return new AimHit(aimX, aimY, aimZ, null);
+                RayTraceResult hit = world.rayTraceBlocks(eye, dir.normalize(), dist - 1.0E-4,
+                        FluidCollisionMode.NEVER, true);
+                if (hit == null || hit.getHitBlock() == null || Positions.of(hit.getHitBlock()).equals(point)) {
+                    return new AimHit(aimX, aimY, aimZ, hit);
+                }
+            } else {
+                if (dist < 1.0E-6) continue;
+                RayTraceResult hit = world.rayTraceBlocks(eye, dir.normalize(), Math.min(reach, dist + 0.25),
+                        FluidCollisionMode.NEVER, ignorePassableBlocks);
+                if (hit != null && hit.getHitBlock() != null && hit.getHitBlockFace() != null
+                        && Positions.of(hit.getHitBlock()).equals(point)) {
+                    return new AimHit(aimX, aimY, aimZ, hit);
+                }
             }
         }
         return null;
