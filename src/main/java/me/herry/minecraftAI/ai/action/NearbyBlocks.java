@@ -71,24 +71,35 @@ public final class NearbyBlocks {
         if (eye.getBlockX() == point.x() && eye.getBlockY() == point.y() && eye.getBlockZ() == point.z()) {
             return passableTarget ? new AimHit(point.x() + 0.5, point.y() + 0.5, point.z() + 0.5, null) : null;
         }
-        boolean upOpen = faceExposed(world, point, BlockFace.UP);
-        boolean downOpen = faceExposed(world, point, BlockFace.DOWN);
-        boolean eastOpen = faceExposed(world, point, BlockFace.EAST);
-        boolean westOpen = faceExposed(world, point, BlockFace.WEST);
-        boolean southOpen = faceExposed(world, point, BlockFace.SOUTH);
-        boolean northOpen = faceExposed(world, point, BlockFace.NORTH);
-        if (!upOpen && !downOpen && !eastOpen && !westOpen && !southOpen && !northOpen) {
-            return null;
-        }
         boolean nonOccludingTarget = passableTarget || !targetBlock.getType().isOccluding();
-        boolean testUp = upOpen && (nonOccludingTarget || eye.getY() > point.y() + 1.0);
-        boolean testDown = downOpen && (nonOccludingTarget || eye.getY() < point.y());
-        boolean testEast = eastOpen && (nonOccludingTarget || eye.getX() > point.x() + 1.0);
-        boolean testWest = westOpen && (nonOccludingTarget || eye.getX() < point.x());
-        boolean testSouth = southOpen && (nonOccludingTarget || eye.getZ() > point.z() + 1.0);
-        boolean testNorth = northOpen && (nonOccludingTarget || eye.getZ() < point.z());
-        if (!testUp && !testDown && !testEast && !testWest && !testSouth && !testNorth) {
-            return null;
+        boolean testUp;
+        boolean testDown;
+        boolean testEast;
+        boolean testWest;
+        boolean testSouth;
+        boolean testNorth;
+        if (passableTarget) {
+            testUp = testDown = testEast = testWest = testSouth = testNorth = true;
+        } else if (nonOccludingTarget) {
+            testUp = faceExposed(world, point, BlockFace.UP);
+            testDown = faceExposed(world, point, BlockFace.DOWN);
+            testEast = faceExposed(world, point, BlockFace.EAST);
+            testWest = faceExposed(world, point, BlockFace.WEST);
+            testSouth = faceExposed(world, point, BlockFace.SOUTH);
+            testNorth = faceExposed(world, point, BlockFace.NORTH);
+            if (!testUp && !testDown && !testEast && !testWest && !testSouth && !testNorth) {
+                return null;
+            }
+        } else {
+            testUp = eye.getY() > point.y() + 1.0 && faceExposed(world, point, BlockFace.UP);
+            testDown = eye.getY() < point.y() && faceExposed(world, point, BlockFace.DOWN);
+            testEast = eye.getX() > point.x() + 1.0 && faceExposed(world, point, BlockFace.EAST);
+            testWest = eye.getX() < point.x() && faceExposed(world, point, BlockFace.WEST);
+            testSouth = eye.getZ() > point.z() + 1.0 && faceExposed(world, point, BlockFace.SOUTH);
+            testNorth = eye.getZ() < point.z() && faceExposed(world, point, BlockFace.NORTH);
+            if (!testUp && !testDown && !testEast && !testWest && !testSouth && !testNorth) {
+                return null;
+            }
         }
         double dxFromEye = point.x() + 0.5 - eye.getX();
         double dzFromEye = point.z() + 0.5 - eye.getZ();
@@ -128,7 +139,7 @@ public final class NearbyBlocks {
         int nz = point.z() + face.getModZ();
         if (ny < world.getMinHeight() || ny >= world.getMaxHeight()) return true;
         if (!world.isChunkLoaded(nx >> 4, nz >> 4)) return true;
-        return !world.getBlockAt(nx, ny, nz).getType().isOccluding();
+        return !world.getType(nx, ny, nz).isOccluding();
     }
 
     static boolean shouldTestOffset(double[] off, boolean testUp, boolean testDown,

@@ -8,7 +8,6 @@ import me.herry.minecraftAI.ai.observation.SurvivalObservation;
 import me.herry.minecraftAI.ai.perception.EnderEyeTrack;
 import me.herry.minecraftAI.ai.perception.PerceptionSystem;
 import me.herry.minecraftAI.ai.perception.Visibility;
-import me.herry.minecraftAI.ai.perf.WorkBudget;
 import me.herry.minecraftAI.ai.plan.Progression;
 import me.herry.minecraftAI.ai.primitive.PrimitiveTarget;
 import me.herry.minecraftAI.ai.primitive.PrimitiveType;
@@ -155,24 +154,19 @@ public final class PolicyCandidates {
      * check.
      */
     private static final class TableAccess implements BooleanSupplier {
-        private final Player player;
-        private final WorkBudget budget;
-        private Boolean available;
+        private final boolean available;
 
-        TableAccess(AIPlayer ai) {
-            player = ai.getPlayer();
-            budget = ai.getWorkBudget();
+        TableAccess(boolean available) {
+            this.available = available;
         }
 
         @Override
         public boolean getAsBoolean() {
-            if (available == null)
-                available = NearbyBlocks.findInteractable(player, Material.CRAFTING_TABLE, 4) != null;
             return available;
         }
 
         boolean knownMissing() {
-            return available != null ? !available : !budget.isExhausted() && !getAsBoolean();
+            return !available;
         }
     }
 
@@ -284,7 +278,7 @@ public final class PolicyCandidates {
         }
         var actionContext = candidateContext.capture(ai.getCrafting(), observed.stock(), storageStock, storageSlots,
                 taskView, !ai.getConfig().maskObjectiveInput);
-        var tableAccess = new TableAccess(ai);
+        var tableAccess = new TableAccess(body[WorldPolicyContext.TABLE_REACHABLE] == 1.0);
         Map<String, Candidate> found = new LinkedHashMap<>();
         // Waiting is always a legal input choice, without awarding it any hand-written
         // priority.

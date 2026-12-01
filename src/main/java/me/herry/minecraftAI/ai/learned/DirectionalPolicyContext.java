@@ -23,6 +23,20 @@ final class DirectionalPolicyContext {
         var eye = player.getEyeLocation();
         var world = player.getWorld();
         long tick = Integer.toUnsignedLong(org.bukkit.Bukkit.getCurrentTick());
+        int startX = eye.getBlockX() >> 4, startZ = eye.getBlockZ() >> 4;
+        byte[] chunkCache = new byte[81];
+        java.util.function.BiPredicate<Integer, Integer> chunkLoaded = (cx, cz) -> {
+            int dx = cx - startX, dz = cz - startZ;
+            if (dx >= -4 && dx <= 4 && dz >= -4 && dz <= 4) {
+                int idx = (dx + 4) * 9 + (dz + 4);
+                byte cached = chunkCache[idx];
+                if (cached != 0) return cached > 0;
+                boolean loaded = world.isChunkLoaded(cx, cz);
+                chunkCache[idx] = (byte) (loaded ? 1 : -1);
+                return loaded;
+            }
+            return world.isChunkLoaded(cx, cz);
+        };
         var rays = new ArrayList<PolicyFrame.SightRay>(8);
         for (int ray = 0; ray < ANGLES.length; ray++) {
             if (ai.getWorkBudget().isExhausted()) {
@@ -34,23 +48,10 @@ final class DirectionalPolicyContext {
             var direction = new Vector(-Math.sin(radians) * Math.cos(pitch), -Math.sin(pitch),
                     Math.cos(radians) * Math.cos(pitch));
             // Never ask the ray tracer to load an unseen chunk; fall back to the furthest loaded ring.
-            int startX = eye.getBlockX() >> 4, startZ = eye.getBlockZ() >> 4;
-            int effectiveRange = 0;
-            boolean budgetUnknown = false;
-            for (int candidateRange : new int[]{RANGE, 32, DISTANCE_NORM}) {
-                boolean loaded = true;
-                int endX = ((int) Math.floor(eye.getX() + direction.getX() * candidateRange)) >> 4;
-                int endZ = ((int) Math.floor(eye.getZ() + direction.getZ() * candidateRange)) >> 4;
-                // The full bounding rectangle also covers tiny diagonal intersections between sample points.
-                for (int x = Math.min(startX, endX); x <= Math.max(startX, endX) && loaded; x++)
-                    for (int z = Math.min(startZ, endZ); z <= Math.max(startZ, endZ); z++)
-                        if (ai.getWorkBudget().isExhausted()) { loaded = false; budgetUnknown = true; break; }
-                        else if (!world.isChunkLoaded(x, z)) { loaded = false; break; }
-                if (budgetUnknown) break;
-                if (loaded) { effectiveRange = candidateRange; break; }
-            }
+            int effectiveRange = effectiveRange(startX, startZ, eye.getX(), eye.getZ(),
+                    direction.getX(), direction.getZ(), chunkLoaded);
             if (effectiveRange == 0) {
-                rays.add(new PolicyFrame.SightRay(ray, budgetUnknown ? "BUDGET_UNKNOWN" : "UNLOADED_UNKNOWN", -1, null));
+                rays.add(new PolicyFrame.SightRay(ray, "UNLOADED_UNKNOWN", -1, null));
                 continue;
             }
             var hit = world.rayTraceBlocks(eye, direction, effectiveRange, FluidCollisionMode.ALWAYS, false);
@@ -68,6 +69,22 @@ final class DirectionalPolicyContext {
         }
         return new PolicyFrame.SightObservation(world.getUID(), tick, eye.getX(), eye.getY(), eye.getZ(),
                 eye.getYaw(), eye.getPitch(), rays);
+    }
+
+    static int effectiveRange(int startX, int startZ, double eyeX, double eyeZ,
+                              double dirX, double dirZ,
+                              java.util.function.BiPredicate<Integer, Integer> chunkLoaded) {
+        for (int candidateRange : new int[]{RANGE, 32, DISTANCE_NORM}) {
+            boolean loaded = true;
+            int endX = ((int) Math.floor(eyeX + dirX * candidateRange)) >> 4;
+            int endZ = ((int) Math.floor(eyeZ + dirZ * candidateRange)) >> 4;
+            // The full bounding rectangle also covers tiny diagonal intersections between sample points.
+            for (int x = Math.min(startX, endX); x <= Math.max(startX, endX) && loaded; x++)
+                for (int z = Math.min(startZ, endZ); z <= Math.max(startZ, endZ); z++)
+                    if (!chunkLoaded.test(x, z)) { loaded = false; break; }
+            if (loaded) return candidateRange;
+        }
+        return 0;
     }
 
     static void encode(double[] state, int ray, boolean known, String material, double distance, boolean solid) {

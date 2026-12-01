@@ -44,12 +44,16 @@ final class WorldPolicyContext {
         int ex = eye.getBlockX(), ey = eye.getBlockY(), ez = eye.getBlockZ();
         outer:
         for (int dx = -4; dx <= 4; dx++) {
+            int cdx = Math.max(0, Math.abs(dx) - 1);
             for (int dz = -4; dz <= 4; dz++) {
+                int cdz = Math.max(0, Math.abs(dz) - 1);
                 for (int dy = -4; dy <= 4; dy++) {
+                    int cdy = Math.max(0, Math.abs(dy) - 1);
+                    if (cdx * cdx + cdy * cdy + cdz * cdz > 20) continue;
                     int bx = ex + dx, by = ey + dy, bz = ez + dz;
                     if (by < world.getMinHeight() || by >= world.getMaxHeight()
                             || !world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
-                    Material type = world.getBlockAt(bx, by, bz).getType();
+                    Material type = world.getType(bx, by, bz);
                     if (!tableReachable && type == Material.CRAFTING_TABLE
                             && NearbyBlocks.findVisibleHit(player, new me.herry.minecraftAI.ai.util.BlockPoint(bx, by, bz), 4.5) != null) {
                         tableReachable = true;

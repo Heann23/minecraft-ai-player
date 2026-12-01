@@ -358,7 +358,6 @@ public final class PrimitiveAdapter {
         Block block = Positions.block(world, mine.target());
         if (block.isEmpty() || block.isLiquid()) return "target is not a mineable block";
         if (block.getType().getHardness() < 0.0F) return "unbreakable block";
-        if (NearbyBlocks.findVisibleHit(player, mine.target(), BLOCK_REACH, true) == null) return "target is blocked from view";
         ItemStack selected = player.getInventory().getItem(mine.tool().slot());
         if (!block.isPreferredTool(selected == null ? ItemStack.empty() : selected)) return "chosen tool cannot obtain this block's normal drops";
         BlockPoint feet = Positions.feet(player.getLocation());
@@ -374,6 +373,7 @@ public final class PrimitiveAdapter {
             if (!Positions.isLoaded(world, neighbor)) return "adjacent chunk not loaded";
             if (Positions.block(world, neighbor).getType() == Material.LAVA) return "lava next to target";
         }
+        if (NearbyBlocks.findVisibleHit(player, mine.target(), BLOCK_REACH, true) == null) return "target is blocked from view";
         return "";
     }
 

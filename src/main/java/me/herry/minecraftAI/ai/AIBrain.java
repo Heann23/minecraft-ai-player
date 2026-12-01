@@ -152,6 +152,13 @@ final class AIBrain {
             cancelPrimitiveProgram("idle control expired or became unsafe", true);
         }
 
+        if (ai.getConfig().learnedControl && controlledProgram == null && !primitiveLease) {
+            tickLearned(now);
+            profiler.end(TickProfiler.Section.TOTAL, tickStarted);
+            profiler.endTick();
+            return;
+        }
+
         long started = profiler.begin();
         boolean scanned = ai.getPerceptionSystem().tickBlockScan(ai.getMemory(), now);
         profiler.end(TickProfiler.Section.BLOCK_SCAN, started);
@@ -159,12 +166,6 @@ final class AIBrain {
             ai.debug("Block scan finished: " + ai.getPerception().getNearbyBlockCount() + " blocks of interest");
             // 새로 훑어본 결과를 근처의 동료와 나눈다 (동료가 있을 때만).
             ai.getTeam().shareDiscoveries(ai);
-        }
-        if (ai.getConfig().learnedControl && controlledProgram == null && !primitiveLease) {
-            tickLearned(now);
-            profiler.end(TickProfiler.Section.TOTAL, tickStarted);
-            profiler.endTick();
-            return;
         }
         if (learnedLane) {
             if (trainingControl != null) trainingControl.end(ai, activeLearned, (int) Math.min(2400, now - learnedStartedAt));

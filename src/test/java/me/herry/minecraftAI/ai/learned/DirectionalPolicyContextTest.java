@@ -41,4 +41,16 @@ class DirectionalPolicyContextTest {
         assertThrows(IllegalArgumentException.class, () -> DirectionalPolicyContext.encode(state, 8, true, null, 16, false));
         assertThrows(IllegalArgumentException.class, () -> DirectionalPolicyContext.encode(state, 0, true, null, 49, false));
     }
+
+    @Test void effectiveRangeFallsBackAndChecksBoundingRectangle() {
+        assertEquals(48, DirectionalPolicyContext.effectiveRange(0, 0, 8.0, 8.0, 0.0, 1.0, (x, z) -> true));
+        assertEquals(32, DirectionalPolicyContext.effectiveRange(0, 0, 8.0, 8.0, 0.0, 1.0, (x, z) -> z <= 2));
+        assertEquals(16, DirectionalPolicyContext.effectiveRange(0, 0, 8.0, 8.0, 0.0, 1.0, (x, z) -> z <= 1));
+        assertEquals(0, DirectionalPolicyContext.effectiveRange(0, 0, 8.0, 8.0, 0.0, 1.0, (x, z) -> false));
+        var checked = new java.util.HashSet<String>();
+        int diagonalRange = DirectionalPolicyContext.effectiveRange(0, 0, 8.0, 8.0, Math.sqrt(0.5), Math.sqrt(0.5),
+                (x, z) -> { checked.add(x + "," + z); return !(x == 1 && z == 2); });
+        assertEquals(16, diagonalRange);
+        assertTrue(checked.contains("1,2"));
+    }
 }
