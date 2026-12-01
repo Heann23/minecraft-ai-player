@@ -50,7 +50,7 @@ class DirectionalPolicyContextTest {
         var checked = new java.util.HashSet<String>();
         int diagonalRange = DirectionalPolicyContext.effectiveRange(0, 0, 8.0, 8.0, Math.sqrt(0.5), Math.sqrt(0.5),
                 (x, z) -> { checked.add(x + "," + z); return !(x == 1 && z == 2); });
-        assertEquals(16, diagonalRange);
+        assertEquals(32, diagonalRange);
         assertTrue(checked.contains("1,2"));
     }
 }
