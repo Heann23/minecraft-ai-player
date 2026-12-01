@@ -225,7 +225,7 @@ class ActorTests(unittest.TestCase):
         model.fit(rows, epochs=1, minibatch=4)
         after_mean = float(np.abs(np.mean(states @ model.params["state_action_s"] + model.params["state_action_b"], axis=0)).mean())
         contrast = float(np.abs((states[1] - states[0]) @ model.params["state_action_s"]).mean())
-        self.assertLess(after_mean, 0.85 * before_mean)
+        self.assertLess(after_mean, 0.6 * before_mean)
         self.assertGreater(contrast, 0.5)
 
         m4 = ActorCritic(53, hidden=4)

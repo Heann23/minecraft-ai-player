@@ -231,16 +231,18 @@ class ActorCritic:
             if key == "value_bias":
                 step_rate = rate * 100.0
             elif key == "state_action_a":
-                step_rate = 3.0 * rate / math.sqrt(self.params["state_action_a"].shape[1])
-            elif key == "state_action_b":
+                step_rate = rate / math.sqrt(self.params["state_action_a"].shape[1])
+            elif key in ("state_action_s", "state_action_b"):
                 step_rate = rate * 0.5
             else:
                 step_rate = rate
             self.params[key] -= step_rate * first / (np.sqrt(second) + 1e-8)
             if key in ("value_w", "value_b"):
                 self.params[key] *= 0.999
-            elif key in ("state_action_s", "state_action_a"):
-                self.params[key] *= 0.9999
+            elif key == "state_action_s":
+                self.params[key] *= 0.9997
+            elif key == "state_action_a":
+                self.params[key] *= 0.9995
             elif key == "actor_w":
                 self.params[key] *= 0.99995
         if not all(np.isfinite(value).all() for value in self.params.values()):
@@ -263,7 +265,7 @@ class ActorCritic:
         if self.interaction == STATE_ACTION_INTERACTION and len(rows) > 1:
             mean_state = np.mean([row["frame"]["state"] for row in rows], axis=0)
             mean_pre = mean_state @ self.params["state_action_s"] + self.params["state_action_b"]
-            self.params["state_action_b"] -= 0.25 * mean_pre
+            self.params["state_action_b"] -= 0.5 * mean_pre
         self.version += 1
         return {key: float(np.mean([report[key] for report in stats])) for key in ("loss", "entropy", "explorationRegularizer")}
 

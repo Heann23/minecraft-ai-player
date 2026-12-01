@@ -829,7 +829,26 @@ class CandidateActionContextTest {
         double[] f = new double[PolicyFrame.ACTION_SIZE];
         CandidateActionContext.encodeCraftFuelGain(f, 4, 300, 300);
         assertEquals(1.0, f[CandidateActionContext.MATERIAL_IS_FUEL]);
+        CandidateActionContext.encodeCraftFuelGain(f, 4, 300, 300, true);
+        assertEquals(0.0, f[CandidateActionContext.MATERIAL_IS_FUEL]);
         CandidateActionContext.encodeCraftFuelGain(f, 1, 300, 2400);
         assertEquals(0.0, f[CandidateActionContext.MATERIAL_IS_FUEL]);
+    }
+
+    @Test void miningBelowFeetSeparatesPrePickaxeCautionFromWithStoneTool() {
+        double[] preTool = new double[PolicyFrame.ACTION_SIZE];
+        CandidateActionContext.encodeMiningPhysics(preTool, true, false, true, false);
+        assertEquals(1.0, preTool[CandidateActionContext.BREAK_BELOW_FEET]);
+        assertEquals(0.0, preTool[CandidateActionContext.BREAK_BELOW_WITH_TOOL]);
+
+        double[] withTool = new double[PolicyFrame.ACTION_SIZE];
+        CandidateActionContext.encodeMiningPhysics(withTool, true, false, true, true);
+        assertEquals(0.0, withTool[CandidateActionContext.BREAK_BELOW_FEET]);
+        assertEquals(1.0, withTool[CandidateActionContext.BREAK_BELOW_WITH_TOOL]);
+
+        double[] aboveFeet = new double[PolicyFrame.ACTION_SIZE];
+        CandidateActionContext.encodeMiningPhysics(aboveFeet, true, false, false, true);
+        assertEquals(0.0, aboveFeet[CandidateActionContext.BREAK_BELOW_FEET]);
+        assertEquals(0.0, aboveFeet[CandidateActionContext.BREAK_BELOW_WITH_TOOL]);
     }
 }

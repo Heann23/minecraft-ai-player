@@ -69,6 +69,7 @@ public final class CandidateActionContext {
     public static final int BREAKS_REACHABLE_WORKSTATION = 249;
     public static final int BREAK_REQUIRES_CORRECT_TOOL = 250;
     public static final int BREAK_BELOW_FEET = 251;
+    public static final int BREAK_BELOW_WITH_TOOL = 252;
     private static final int IMPACT_START = CONSUMES_OBJECTIVE_INGREDIENT;
     private static final int IMPACT_END = ENABLES_TABLE_AND_OBJECTIVE_FEASIBILITY;
     private static final int ALLOCATION_SEARCH_LIMIT = 4096;
@@ -287,9 +288,14 @@ public final class CandidateActionContext {
     }
 
     public static void encodeCraftFuelGain(double[] features, int resultAmount, int resultBurnTicks, int ingredientBurnTicks) {
+        encodeCraftFuelGain(features, resultAmount, resultBurnTicks, ingredientBurnTicks, false);
+    }
+
+    public static void encodeCraftFuelGain(double[] features, int resultAmount, int resultBurnTicks,
+                                           int ingredientBurnTicks, boolean hasDurability) {
         if (features.length != PolicyFrame.ACTION_SIZE)
             throw new IllegalArgumentException("candidate action context shape");
-        features[MATERIAL_IS_FUEL] = recipeIncreasesFuel(resultAmount, resultBurnTicks, ingredientBurnTicks) ? 1 : 0;
+        features[MATERIAL_IS_FUEL] = (!hasDurability && recipeIncreasesFuel(resultAmount, resultBurnTicks, ingredientBurnTicks)) ? 1 : 0;
     }
 
     public static void encodeMiningPhysics(double[] features, boolean harvestsDrops, boolean requiresCorrectTool) {
@@ -298,11 +304,17 @@ public final class CandidateActionContext {
 
     public static void encodeMiningPhysics(double[] features, boolean harvestsDrops, boolean requiresCorrectTool,
                                            boolean belowFeet) {
+        encodeMiningPhysics(features, harvestsDrops, requiresCorrectTool, belowFeet, false);
+    }
+
+    public static void encodeMiningPhysics(double[] features, boolean harvestsDrops, boolean requiresCorrectTool,
+                                           boolean belowFeet, boolean canHarvestStone) {
         if (features.length != PolicyFrame.ACTION_SIZE)
             throw new IllegalArgumentException("candidate action context shape");
         features[BREAK_HARVESTS_DROPS] = harvestsDrops ? 1 : 0;
         features[BREAK_REQUIRES_CORRECT_TOOL] = requiresCorrectTool ? 1 : 0;
-        features[BREAK_BELOW_FEET] = belowFeet ? 1 : 0;
+        features[BREAK_BELOW_FEET] = (belowFeet && !canHarvestStone) ? 1 : 0;
+        features[BREAK_BELOW_WITH_TOOL] = (belowFeet && canHarvestStone) ? 1 : 0;
     }
 
     /**

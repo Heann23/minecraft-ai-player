@@ -1676,7 +1676,8 @@ public final class PolicyCandidates {
             breakDropMaterial = CandidateActionContext.observedDropMaterial(
                     blockEvidence.material(), preferredTool, silkTouch, shears);
             boolean harvestsDrops = preferredTool && breakDropMaterial != null;
-            CandidateActionContext.encodeMiningPhysics(features, harvestsDrops, requiresCorrectTool, dy < 0);
+            boolean canHarvestStone = ownedHarvestCaps != null && ownedHarvestCaps.stone();
+            CandidateActionContext.encodeMiningPhysics(features, harvestsDrops, requiresCorrectTool, dy < 0, canHarvestStone);
         }
         if (recipe != null)
             features[27] = recipe.resultAmount() / 64.0;
@@ -1720,15 +1721,29 @@ public final class PolicyCandidates {
         if (recipe != null && type == PrimitiveType.CRAFT_ITEM) {
             int resultBurn = resolveBurnTicks(ai, recipe.result());
             int ingredientBurn = 0;
-            for (var ing : recipe.ingredients()) {
-                int minAltBurn = Integer.MAX_VALUE;
-                for (String alt : ing.alternatives()) {
-                    minAltBurn = Math.min(minAltBurn, resolveBurnTicks(ai, alt));
-                    if (minAltBurn == 0) break;
+            var consumed = CandidateActionContext.materialDelta(PrimitiveType.CRAFT_ITEM, recipe, null, null, 0,
+                    actionContext.storageStock(), actionContext.storageSlots()).consumed();
+            if (!consumed.isEmpty()) {
+                for (var entry : consumed.entrySet()) {
+                    ingredientBurn += entry.getValue() * resolveBurnTicks(ai, entry.getKey());
                 }
-                if (minAltBurn < Integer.MAX_VALUE) ingredientBurn += ing.amount() * minAltBurn;
+            } else {
+                for (var ing : recipe.ingredients()) {
+                    int minOwnedBurn = Integer.MAX_VALUE;
+                    int minAnyBurn = Integer.MAX_VALUE;
+                    for (String alt : ing.alternatives()) {
+                        int burn = resolveBurnTicks(ai, alt);
+                        if (actionContext.storageStock().getOrDefault(alt, 0) > 0) {
+                            minOwnedBurn = Math.min(minOwnedBurn, burn);
+                        }
+                        minAnyBurn = Math.min(minAnyBurn, burn);
+                    }
+                    int usedBurn = minOwnedBurn < Integer.MAX_VALUE ? minOwnedBurn : minAnyBurn;
+                    if (usedBurn < Integer.MAX_VALUE) ingredientBurn += ing.amount() * usedBurn;
+                }
             }
-            CandidateActionContext.encodeCraftFuelGain(features, recipe.resultAmount(), resultBurn, ingredientBurn);
+            CandidateActionContext.encodeCraftFuelGain(features, recipe.resultAmount(), resultBurn, ingredientBurn,
+                    materialProps != null && materialProps.hasDurability());
         }
         int ownedCount = directMaterial == null ? 0 : actionContext.stock().getOrDefault(directMaterial, 0);
         CandidateActionContext.encodeCraftUtility(features, type, directMaterial, materialProps, ownedHarvestCaps, ownedCount);
